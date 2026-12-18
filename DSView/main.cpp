@@ -141,9 +141,18 @@ int main(int argc, char *argv[])
         open_file = argvFinal[argcFinal - 1];		
 	}
 
-	//----------------------HightDpiScaling
-#if QT_VERSION >= QT_VERSION_CHECK(5,6,0)
-bool bHighScale = true;
+	//----------------------HighDpiScaling
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+	// Qt 6 always enables high-DPI scaling and high-DPI pixmaps.
+	// PassThrough keeps fractional Wayland scaling (125%, 150%, ...) crisp
+	// instead of rounding it to an integer scale factor.
+	if (qEnvironmentVariableIsEmpty("QT_SCALE_FACTOR_ROUNDING_POLICY")) {
+		QGuiApplication::setHighDpiScaleFactorRoundingPolicy(
+			Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
+	}
+#else
+#if QT_VERSION >= QT_VERSION_CHECK(5, 6, 0)
+	bool bHighScale = true;
 
 #ifdef _WIN32
 	int argc1 = 0;
@@ -163,7 +172,14 @@ bool bHighScale = true;
 		QApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
       	QApplication::setAttribute(Qt::AA_UseHighDpiPixmaps);
 	}
-#endif 
+#endif // Qt >= 5.6
+#if QT_VERSION >= QT_VERSION_CHECK(5, 14, 0)
+	if (qEnvironmentVariableIsEmpty("QT_SCALE_FACTOR_ROUNDING_POLICY")) {
+		QGuiApplication::setHighDpiScaleFactorRoundingPolicy(
+			Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
+	}
+#endif
+#endif // Qt < 6
 
 	//----------------------init app
     QApplication a(argcFinal, argvFinal);
@@ -174,6 +190,7 @@ bool bHighScale = true;
     QApplication::setApplicationName("DSView");
     QApplication::setOrganizationName("DreamSourceLab");
     QApplication::setOrganizationDomain("www.DreamSourceLab.com");
+    QGuiApplication::setDesktopFileName("dsview");
 
 	//----------------------init log
 	dsv_log_init(); // Don't call before QApplication be inited

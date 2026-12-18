@@ -89,6 +89,7 @@ private:
 protected:
     int         _min;
     int         _max;
+    int         _wheel_accum;
     bool        _is_number_mode;
     bool        _is_spin_mode;
 };

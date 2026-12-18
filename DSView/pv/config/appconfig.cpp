@@ -468,13 +468,27 @@ QString GetAppDataDir()
     {
          return dir.absolutePath();        
     }
-    QDir dir1("/usr/local/share/DSView");
-    if (dir1.exists()){
-        return dir1.absolutePath();
+
+    // Development build: <source>/build.dir/DSView -> <source>/DSView
+    QDir devDir(QCoreApplication::applicationDirPath());
+    if (devDir.cd("..") && devDir.cd("DSView") && devDir.exists("res"))
+    {
+         return devDir.absolutePath();
+    }
+
+    const char *fallbackPaths[] = {
+        "/usr/share/DSView",
+        "/usr/local/share/DSView"
+    };
+    for (const char *path : fallbackPaths){
+        QDir fallback(path);
+        if (fallback.exists()){
+            return fallback.absolutePath();
+        }
     }
 
     dsv_err("Data directory is not exists: ../share/DSView");
-    assert(false);   
+    return QCoreApplication::applicationDirPath();
 #else
 
 #ifdef Q_OS_DARWIN
@@ -540,6 +554,14 @@ QString GetDecodeScriptDir()
     {
          return dir.absolutePath();        
     }
+
+    // Development build: <source>/build.dir/DSView -> <source>/libsigrokdecode4DSL/decoders
+    QDir devDir(QCoreApplication::applicationDirPath());
+    if (devDir.cd("..") && devDir.cd("libsigrokdecode4DSL") && devDir.cd("decoders"))
+    {
+         return devDir.absolutePath();
+    }
+
     dsv_info("ERROR: the decoder directory is not exists: ../share/libsigrokdecode4DSL/decoders");
     return "";
 }

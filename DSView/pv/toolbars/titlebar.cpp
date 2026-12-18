@@ -220,14 +220,27 @@ void TitleBar::mousePressEvent(QMouseEvent* event)
     {
         int x = event->pos().x();
         int y = event->pos().y(); 
+        // Keep a local copy for old Qt versions (globalPos is deprecated in Qt 6).
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        const QPoint globalPos = event->globalPosition().toPoint();
+#else
+        const QPoint globalPos = event->globalPos();
+#endif
         
         bool bTopWidow = AppControl::Instance()->GetTopWindow() == _parent;
         bool bClick = (x >= 6 && y >= 5 && x <= width() - 6);  //top window need resize hit check
  
         if (!bTopWidow || bClick ){
+            // Wayland does not allow clients to move top-level windows
+            // directly; let the compositor handle the interactive move.
+            if (ui::is_wayland() && ui::start_system_move(this)){
+                event->accept();
+                return;
+            }
+
             _is_draging = true;             
 
-            _clickPos = event->globalPos(); 
+            _clickPos = globalPos; 
 
             if (_titleParent != NULL){
                 _oldPos = _titleParent->GetParentPos();
@@ -252,8 +265,13 @@ void TitleBar::mouseMoveEvent(QMouseEvent *event)
         int datX = 0;
         int datY = 0;
 
-        datX = (event->globalPos().x() - _clickPos.x());
-        datY = (event->globalPos().y() - _clickPos.y());
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        const QPoint globalPos = event->globalPosition().toPoint();
+#else
+        const QPoint globalPos = event->globalPos();
+#endif
+        datX = (globalPos.x() - _clickPos.x());
+        datY = (globalPos.y() - _clickPos.y());
 
         int x = _oldPos.x() + datX;
         int y = _oldPos.y() + datY;

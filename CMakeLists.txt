@@ -19,7 +19,7 @@
 ## along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ##
 
-cmake_minimum_required(VERSION 2.8.6)
+cmake_minimum_required(VERSION 3.5)
 
 project(DSView)
 
@@ -577,8 +577,18 @@ if(NOT DISABLE_WERROR)
         add_definitions(-Werror)
 endif()
 
-set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++11")
+# Qt 6 requires C++17; keep C++11 for older Qt 5 toolchains.
+if(Qt6Core_FOUND)
+	set(CMAKE_CXX_STANDARD 17)
+else()
+	set(CMAKE_CXX_STANDARD 11)
+endif()
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set (CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -std=c99")
+
+# Keep the runtime search path for Qt installed in a non-system prefix
+# (for example /opt/Qt/6.12.0/gcc_64) after `cmake --install`.
+set(CMAKE_INSTALL_RPATH_USE_LINK_PATH TRUE)
 
 
 include_directories(
@@ -669,7 +679,7 @@ install(FILES DSView/icons/logo.svg DESTINATION share/icons/hicolor/scalable/app
 install(FILES DSView/icons/logo.svg DESTINATION share/pixmaps RENAME dsview.svg)
 
 if(CMAKE_SYSTEM_NAME MATCHES "Linux")	
-	install(FILES DSView/DSView.desktop DESTINATION /usr/share/applications RENAME dsview.desktop)
+	install(FILES DSView/DSView.desktop DESTINATION share/applications RENAME dsview.desktop)
 	
 	add_compile_definitions(_DEFAULT_SOURCE)
 
@@ -688,7 +698,9 @@ install(FILES NEWS31 DESTINATION share/DSView RENAME NEWS31)
 install(FILES ug25.pdf DESTINATION share/DSView RENAME ug25.pdf)
 install(FILES ug31.pdf DESTINATION share/DSView RENAME ug31.pdf)
 
-install(DIRECTORY libsigrokdecode4DSL/decoders DESTINATION share/libsigrokdecode4DSL)
+install(DIRECTORY libsigrokdecode4DSL/decoders DESTINATION share/libsigrokdecode4DSL
+	PATTERN "__pycache__" EXCLUDE
+	PATTERN "*.pyc" EXCLUDE)
 install(DIRECTORY lang DESTINATION share/DSView)
 
 #===============================================================================

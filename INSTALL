@@ -5,11 +5,11 @@ INSTALL
 Requirements
 ------------
  - git
- - gcc (>= 4.0)
- - g++
- - make
- - cmake >= 2.6
- - Qt >= 5.0
+ - gcc / g++ with C++17 support when building with Qt 6
+   (C++11 is enough for Qt 5)
+ - make or ninja
+ - cmake >= 3.5
+ - Qt >= 5.15 or Qt >= 6 (tested with Qt 6.12.0)
  - libglib >= 2.32.0
  - zlib
  - libusb-1.0 >= 1.0.16
@@ -20,36 +20,44 @@ Requirements
  - libpython > 3.2
  - libtool
  - pkg-config >= 0.22
+ - libxkbcommon / Wayland packages for native Wayland sessions
 
 
 Building and installing
 -----------------------
 
-Step1: Installing the requirements:
-please check your respective distro's package manager tool if you use other distros
+Step 1: Install the requirements.
+Please check your distro's package manager if you use another distro.
 
 Debian/Ubuntu:
- $ sudo apt install git gcc g++ make cmake qt5-default libglib2.0-dev zlib1g-dev \
- 	libusb-1.0-0-dev libboost-dev libfftw3-dev python3-dev libudev-dev pkg-config
- 	 	
-   How to install qt on ubuntu?
-   	qt5: qt5-default,qtbase5-dev
-   	qt6: qt6-base-dev,libQt6Svg*,libgl1-mesa-dev*,libxkbcommon-dev,libvulkan-dev
+ $ sudo apt install git gcc g++ make ninja-build cmake pkg-config \
+   libglib2.0-dev zlib1g-dev libusb-1.0-0-dev libboost-dev \
+   libfftw3-dev python3-dev libudev-dev
 
-Fedora (18, 19):
- $ sudo yum install git gcc g++ make cmake libtool pkgconfig glib2-devel \
-   zlib-devel libudev-devel libusb1-devel \
-   python3-devel qt-devel boost-devel libfftw3-devel
+ For Qt 6 (recommended, tested with Qt 6.12):
+ $ sudo apt install qt6-base-dev qt6-svg-dev libqt6svg6 \
+   libgl1-mesa-dev libxkbcommon-dev libvulkan-dev
+
+ For Qt 5:
+ $ sudo apt install qtbase5-dev libqt5svg5-dev qt5-qmake
+
+ If Qt is installed in a non-system prefix, pass its prefix to CMake with
+ `-DCMAKE_PREFIX_PATH`, for example:
+ $ cmake -S . -B build -DCMAKE_PREFIX_PATH=/opt/Qt/6.12.0/gcc_64
+
+Fedora:
+ $ sudo dnf install git gcc gcc-c++ make cmake libtool pkgconf-pkg-config \
+   glib2-devel zlib-devel libudev-devel libusb1-devel \
+   python3-devel qt6-qtbase-devel qt6-qtsvg-devel boost-devel fftw-devel
 
 Arch:
- $ pacman -S base-devel git cmake glib2 zlib libusb
-   python boost qt5 fftw
-   
+ $ sudo pacman -S --needed base-devel git cmake ninja glib2 zlib libusb \
+   python boost qt6-base qt6-svg fftw
+
 Mac:
   install git
-  install hombrew
+  install homebrew
   brew install gcc
-  brew install g++
   brew install make
   brew install cmake
   brew install gettext
@@ -63,17 +71,49 @@ Mac:
   brew install pkg-config
 
 
-Step2: Get the DSView source code
+Step 2: Get the DSView source code.
  $ git clone https://github.com/DreamSourceLab/DSView
+ $ cd DSView
 
-Step3: Building
- $ cmake .
- $ make 
- $ sudo make install
+
+Step 3: Configure and build.
+ $ cmake -S . -B build
+ $ cmake --build build -j$(nproc)
+
+ If Qt is installed outside the system paths (for example /opt/Qt/6.12.0/gcc_64):
+ $ cmake -S . -B build -DCMAKE_PREFIX_PATH=/opt/Qt/6.12.0/gcc_64
+ $ cmake --build build -j$(nproc)
+
+ Notes:
+ * The build output executable is placed in `build.dir/DSView` for
+   compatibility with the existing project layout.
+ * The build tree supports running `build.dir/DSView` directly from the
+   source tree for development. For a normal desktop installation, install
+   the resources and decoders as described below.
+ * Installing to a non-system Qt prefix preserves the Qt RUNPATH in the
+   installed executable automatically (`CMAKE_INSTALL_RPATH_USE_LINK_PATH`).
+
+
+Step 4: Install to the system.
+ $ sudo cmake --install build --prefix /usr
+
+ This installs:
+ * `/usr/bin/DSView`
+ * `/usr/share/DSView` (resources, demo files, manuals, languages)
+ * `/usr/share/libsigrokdecode4DSL/decoders`
+ * `/usr/share/applications/dsview.desktop`
+ * desktop icons
+ * `/usr/lib/udev/rules.d/60-dreamsourcelab.rules`
+
+ After installing or updating the udev rules, reload them:
+ $ sudo udevadm control --reload-rules
+ $ sudo udevadm trigger --subsystem-match=usb
+
+ A non-root user can also verify a staged installation with `DESTDIR`:
+ $ DESTDIR=/tmp/dsview-stage cmake --install build --prefix /usr
 
 See the following wiki page for more (OS-specific) instructions:
  http://sigrok.org/wiki/Building
- 
+
 The latest source code:
  https://github.com/DreamSourceLab/DSView
- 

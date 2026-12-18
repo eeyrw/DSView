@@ -82,6 +82,7 @@ public:
 
 protected: 
     void changeEvent(QEvent *event);
+    void hideEvent(QHideEvent *event);
 
 private slots:
     void on_keyword_changed(const QString &value);

@@ -22,6 +22,7 @@
 #include "dsosignal.h"
 #include <QTimer>
 #include <functional>
+#include <vector>
 #include <QApplication>
 #include <math.h>
 
@@ -982,13 +983,54 @@ void DsoSignal::paint_trace(QPainter &p,
         trace_colour.setAlpha(View::ForeAlpha);
         p.setPen(trace_colour);
 
-        QPointF *points = new QPointF[sample_count];
-        QPointF *point = points;
-
         float top = get_view_rect().top();
         float bottom = get_view_rect().bottom();
         float right =  (float)get_view_rect().right();
         double  pixels_per_sample = 1.0/samples_per_pixel;
+
+        // For dense waveforms, reduce to a min/max vertical span per device
+        // pixel column. Drawing the raw polyline here is very slow on HiDPI
+        // painters because of the non-identity device scale transform.
+        const qreal dpr = p.device() != nullptr ? p.device()->devicePixelRatioF() : 1.0;
+        const int columns = qMax(1, (int)ceil((right - left) * dpr));
+        if (sample_count > columns && samples_per_pixel > 1.0) {
+            std::vector<uint8_t> minv(columns, 0xFF);
+            std::vector<uint8_t> maxv(columns, 0);
+            std::vector<uint8_t> has(columns, 0);
+            float x = (start / samples_per_pixel - pixels_offset) + left + _view->trig_hoff()*pixels_per_sample;
+            for (int64_t sample = 0; sample < sample_count; sample++) {
+                if (x > right) break;
+                int col = (int)floor((x - left) * dpr);
+                x += pixels_per_sample;
+                if (col < 0) continue;
+                if (col >= columns) col = columns - 1;
+                uint8_t value = samples_buffer[sample];
+                if (!has[col]) {
+                    minv[col] = maxv[col] = value;
+                    has[col] = 1;
+                } else {
+                    if (value < minv[col]) minv[col] = value;
+                    if (value > maxv[col]) maxv[col] = value;
+                }
+            }
+            std::vector<QLineF> lines;
+            lines.reserve(columns);
+            for (int col = 0; col < columns; col++) {
+                if (!has[col]) continue;
+                float y1 = min(max(top, zeroY + (minv[col] - hw_offset) * _scale), bottom);
+                float y2 = min(max(top, zeroY + (maxv[col] - hw_offset) * _scale), bottom);
+                if (y2 - y1 < 1.0f / dpr)
+                    y2 = y1 + 1.0f / dpr;
+                float xc = left + (col + 0.5f) / dpr;
+                lines.emplace_back(xc, y1, xc, y2);
+            }
+            if (!lines.empty())
+                p.drawLines(lines.data(), (int)lines.size());
+            return;
+        }
+
+        QPointF *points = new QPointF[sample_count];
+        QPointF *point = points;
 
         uint8_t value; 
         float x = (start / samples_per_pixel - pixels_offset) + left + _view->trig_hoff()*pixels_per_sample;

@@ -582,15 +582,26 @@ void View::normalize_layout()
     std::vector<Trace*> traces;
     get_traces(ALL_VIEW, traces);
 	
+    // Ignore traces that have never been laid out (for example disabled FFT
+    // traces whose offset is still INT_MAX). Shifting INT_MAX by a delta
+    // overflows and corrupts all other traces' vertical positions.
     for(auto t : traces){
-          v_min = min(t->get_v_offset(), v_min);
+        const int v = t->get_v_offset();
+        if (v == INT_MAX)
+            continue;
+        v_min = min(v, v_min);
     }
 
-	const int delta = -min(v_min, 0);
+    const int delta = (v_min < 0) ? -v_min : 0;
 
-    for(auto t : traces){
-        t->set_v_offset(t->get_v_offset() + delta);
-    }        
+    if (delta != 0) {
+        for(auto t : traces){
+            const int v = t->get_v_offset();
+            if (v == INT_MAX)
+                continue;
+            t->set_v_offset(v + delta);
+        }
+    }
 
     verticalScrollBar()->setSliderPosition(delta);
 	v_scroll_value_changed(verticalScrollBar()->sliderPosition());

@@ -1,3 +1,17 @@
+Unreleased
+----------
+  --common / Linux desktop
+  * Support building with Qt 6.12 and CMake 4 (C++17 for Qt 6 builds)
+  * Preserve Qt RUNPATH for installations using a non-system Qt prefix
+  * Fix install paths for desktop entries and exclude Python cache files
+  * Add native Wayland window move/resize, transient dialogs and popup positioning
+  * Add Wayland-safe screenshot rendering fallback
+  * Improve HiDPI and fractional-scaling support
+  * Optimize high-DPI DSO waveform rendering for realtime acquisition
+  * Fix DSO measurement bar layout/overlap and layout overflow hiding channel controls
+  * Normalize and accumulate high-resolution wheel/touchpad events
+  * Support running directly from the development build tree with source resources and decoders
+
 v1.3.2 (2024-04-27)
 ----------
   --common

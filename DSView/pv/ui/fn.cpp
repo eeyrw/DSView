@@ -35,6 +35,8 @@
 #include <QCheckBox>
 #include <QDebug>
 #include <QFontMetrics>
+#include <QGuiApplication>
+#include <QWindow>
 
 #include "../config/appconfig.h"
 #include "../ui/xtoolbutton.h"
@@ -169,6 +171,43 @@ namespace ui
             ctrl->setFixedHeight(sz.height() + 5);
             ctrl->setFixedWidth(sz.width() + 5);
         }
+    }
+
+    bool is_wayland()
+    {
+        return QGuiApplication::platformName().startsWith(
+                    QLatin1String("wayland"), Qt::CaseInsensitive);
+    }
+
+    bool start_system_move(QWidget *widget)
+    {
+#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
+        if (widget != nullptr){
+            QWidget *top = widget->window();
+            QWindow *handle = top != nullptr ? top->windowHandle() : nullptr;
+            if (handle != nullptr)
+                return handle->startSystemMove();
+        }
+#else
+        (void)widget;
+#endif
+        return false;
+    }
+
+    bool start_system_resize(QWidget *widget, Qt::Edges edges)
+    {
+#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
+        if (widget != nullptr && edges != Qt::Edges()){
+            QWidget *top = widget->window();
+            QWindow *handle = top != nullptr ? top->windowHandle() : nullptr;
+            if (handle != nullptr)
+                return handle->startSystemResize(edges);
+        }
+#else
+        (void)widget;
+        (void)edges;
+#endif
+        return false;
     }
 
 } // namespace ui

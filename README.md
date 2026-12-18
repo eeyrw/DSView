@@ -16,6 +16,40 @@ The DSView software is in a usable state and has official tarball releases. Howe
 - [kickstarter.com](https://www.kickstarter.com/projects/dreamsourcelab/dslogic-multifunction-instruments-for-everyone)
 - [sigrok.org](https://sigrok.org)
 
+# Building and installing
+
+See [INSTALL](INSTALL) for the complete list of dependencies and platform
+specific packages. With Qt 6 installed in a custom prefix:
+
+```sh
+cmake -S . -B build -DCMAKE_PREFIX_PATH=/opt/Qt/6.12.0/gcc_64
+cmake --build build -j$(nproc)
+sudo cmake --install build --prefix /usr
+sudo udevadm control --reload-rules
+sudo udevadm trigger --subsystem-match=usb
+```
+
+For development, the executable can also be run directly from the source
+tree (`build.dir/DSView`); runtime resources, translations and protocol
+decoders are located automatically.
+
+# Linux Wayland and HiDPI
+
+This branch includes Linux desktop improvements for modern compositors:
+
+- Native Wayland window management uses compositor-driven move/resize
+  (`QWindow::startSystemMove()` / `startSystemResize()`), transient parent
+  dialogs and `xdg_popup` positioning.
+- HiDPI and fractional Wayland scaling are supported. Waveform rendering
+  uses device-pixel-aware min/max decimation so high-DPI acquisition stays
+  responsive.
+- Window screenshots fall back to widget rendering on Wayland, where
+  `QScreen::grabWindow()` is restricted.
+- High-resolution wheel and touchpad events are normalized/accumulated so
+  zooming and numeric inputs are not overly sensitive.
+- Desktop integration sets `StartupWMClass` and the Wayland app ID to match
+  the installed `dsview.desktop` entry.
+
 # Copyright and license
 
 DSView software is licensed under the terms of the GNU General Public License

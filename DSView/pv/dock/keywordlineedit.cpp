@@ -74,6 +74,7 @@ KeyLineEdit::KeyLineEdit(const QString &text, QWidget *parent)
 {
     _min = 0;
     _max = 0;
+    _wheel_accum = 0;
     _is_number_mode = false;
     _is_spin_mode = false;
 }
@@ -115,48 +116,64 @@ void KeyLineEdit::wheelEvent(QWheelEvent *event)
 {  
     if (_is_number_mode && _is_spin_mode)
     {
-        QString new_text = text();
-
-        if (new_text != "")
-        {
-            int v = new_text.toInt();
-            int old_v = v;
-
-            int delta = 0;
+        int delta = 0;
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-            int anglex = event->angleDelta().x();
-            int angley = event->angleDelta().y();
+        int anglex = event->angleDelta().x();
+        int angley = event->angleDelta().y();
 
-            if (anglex == 0 || ABS_VAL(angley) >= ABS_VAL(anglex)){
-                delta = angley;
-            }
+        if (anglex == 0 && angley == 0) {
+            anglex = event->pixelDelta().x();
+            angley = event->pixelDelta().y();
+        }
+
+        if (anglex == 0 || ABS_VAL(angley) >= ABS_VAL(anglex)){
+            delta = angley;
+        }
 #else
-            delta = event->delta();
+        delta = event->delta();
 #endif
 
-            if (delta > 0){
-                v++;
-            }
-            else{
-                v--;
+        if (delta != 0)
+        {
+            if ((delta > 0 && _wheel_accum < 0) || (delta < 0 && _wheel_accum > 0))
+                _wheel_accum = 0;
+            _wheel_accum += delta;
+
+            int steps = 0;
+            while (ABS_VAL(_wheel_accum) >= 120) {
+                const int dir = _wheel_accum > 0 ? 1 : -1;
+                _wheel_accum -= dir * 120;
+                steps += dir;
             }
 
-            if (_min != 0 || _max != 0)
+            if (steps != 0)
             {
-                if (v < _min ){
-                    v = _min;
-                }
-                else if (v > _max){
-                    v = _max;
+                QString new_text = text();
+
+                if (new_text != "")
+                {
+                    int v = new_text.toInt();
+                    int old_v = v;
+                    v += steps;
+
+                    if (_min != 0 || _max != 0)
+                    {
+                        if (v < _min ){
+                            v = _min;
+                        }
+                        else if (v > _max){
+                            v = _max;
+                        }
+                    }
+
+                    if (v != old_v){
+                        setText(QString::number(v));
+                        valueChanged(v);
+                    }
                 }
             }
-            
-            if (v != old_v){
-                setText(QString::number(v));
-                valueChanged(v);
-            }
-        } 
+        }
 
         event->accept();
         return;

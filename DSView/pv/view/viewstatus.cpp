@@ -159,7 +159,14 @@ void ViewStatus::reload()
 
     if (_session->get_device()->get_work_mode() == DSO)
     {
-        const double width = _view.get_view_width() * 1.0 / COLUMN;
+        // Use our own width instead of View::get_view_width(): the latter
+        // depends on the viewport geometry, which may still be the initial
+        // 100x100 while the layout is being built, resulting in 14px-wide
+        // columns and overlapping text. Keep the same right margin as
+        // DsoSignal::get_view_rect().
+        const int right_margin = DsoSignal::RightMargin;
+        const int view_width = qMax(1, this->width() - right_margin);
+        const double width = view_width * 1.0 / COLUMN;
         const int height = (this->height() - 2*MARGIN) / ROW;
 
         for (size_t i  = 0; i < COLUMN*ROW; i++) {
@@ -180,6 +187,12 @@ void ViewStatus::reload()
         }
     }
     update();
+}
+
+void ViewStatus::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    reload();
 }
 
 void ViewStatus::repeat_unshow()

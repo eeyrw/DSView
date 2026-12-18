@@ -25,6 +25,7 @@
 #include <QFont>
 #include <QSize>
 #include <QLabel>
+#include <Qt>
 
 struct FontParam;
 
@@ -50,6 +51,14 @@ namespace ui
     QSize measure_string(QFont font, QString str);
 
     void adjust_label_size(QLabel *ctrl, AdjustSizeAction action);
+
+    // Returns true when the application is running on the Wayland platform.
+    bool is_wayland();
+
+    // Asks the compositor/window manager to start an interactive move or
+    // resize. Returns false when the platform does not support it.
+    bool start_system_move(QWidget *widget);
+    bool start_system_resize(QWidget *widget, Qt::Edges edges);
 
 } // namespace ui
 

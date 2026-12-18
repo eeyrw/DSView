@@ -54,7 +54,14 @@ SearchComboBox::SearchComboBox(QWidget *parent)
 { 
     _bShow = false;
     _item_click = NULL;
-    setWindowFlags(Qt::Dialog | Qt::FramelessWindowHint | Qt::WindowSystemMenuHint);
+    if (ui::is_wayland()){
+        // Positionable popup (xdg_popup) so it opens next to the edit box
+        // instead of at a compositor-chosen top-level position.
+        setWindowFlags(Qt::Popup | Qt::FramelessWindowHint);
+    }
+    else{
+        setWindowFlags(Qt::Dialog | Qt::FramelessWindowHint | Qt::WindowSystemMenuHint);
+    }
 }
 
 SearchComboBox::~SearchComboBox(){
@@ -154,15 +161,25 @@ void SearchComboBox::AddDataItem(QString id, QString name, void *data_handle)
 
  void SearchComboBox::changeEvent(QEvent *event)
  {
-    if (event->type() == QEvent::ActivationChange){
+    if (event->type() == QEvent::ActivationChange && !ui::is_wayland()){
         if (this->isActiveWindow() == false){
             this->close();
-            this->deleteLater();
             return;
         }
     }
     
-    QWidget::changeEvent(event);
+    QDialog::changeEvent(event);
+ }
+
+ void SearchComboBox::hideEvent(QHideEvent *event)
+ {
+    if (_bShow){
+        _bShow = false;
+        // A Wayland popup is hidden automatically when the user clicks
+        // outside; clean up the dialog just like the old dialog path did.
+        this->deleteLater();
+    }
+    QDialog::hideEvent(event);
  }
 
  void SearchComboBox::OnItemClick(void *sender, void *data_handle)

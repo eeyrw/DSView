@@ -39,7 +39,9 @@ namespace dialogs {
 
 DSMessageBox::DSMessageBox(QWidget *parent,const QString title) :
 #ifdef Q_OS_LINUX
-    QDialog(NULL)  //enable the popup dialog draged.
+    // On Wayland top-level windows need a transient parent so that the
+    // compositor stacks the dialog above the main window.
+    QDialog(ui::is_wayland() ? parent : NULL)
 #else
     QDialog(parent)
 #endif

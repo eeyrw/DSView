@@ -173,6 +173,7 @@ private:
     bool        _need_update;
     QPixmap     _pixmap;
     QMenu       *_cmenu;
+    double      _wheel_accum;
 
     uint64_t    _sample_received;
     QPoint      _mouse_point;

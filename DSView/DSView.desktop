@@ -8,3 +8,5 @@ Exec=DSView
 Icon=dsview
 Terminal=false
 Categories=Development;Electronics;Qt;
+StartupNotify=true
+StartupWMClass=DSView

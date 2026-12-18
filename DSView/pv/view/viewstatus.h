@@ -48,6 +48,7 @@ public:
 
     void paintEvent(QPaintEvent *);
     void mousePressEvent(QMouseEvent *);
+    void resizeEvent(QResizeEvent *event);
 
     void set_measure(unsigned int index, bool canceled,
                      int sig_index, enum DSO_MEASURE_TYPE ms_type);

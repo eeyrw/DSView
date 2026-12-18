@@ -60,6 +60,7 @@ Viewport::Viewport(View &parent, View_type type) :
     _view(parent),
     _type(type),
     _need_update(false),
+    _wheel_accum(0.0),
     _sample_received(0),
     _action_type(NO_ACTION),
     _measure_type(NO_MEASURE),
@@ -294,12 +295,25 @@ void Viewport::paintSignals(QPainter &p, QColor fore, QColor back)
         if (_view.scale() != _curScale ||
             _view.offset() != _curOffset ||
             _view.get_signalHeight() != _curSignalHeight ||
-            _need_update) {
+            _need_update ||
+            _pixmap.isNull() ||
+            _pixmap.size() != QSize(qRound(width() * devicePixelRatioF()),
+                                    qRound(height() * devicePixelRatioF())) ||
+            !qFuzzyCompare(_pixmap.devicePixelRatio(), devicePixelRatioF())) {
             _curScale = _view.scale();
             _curOffset = _view.offset();
             _curSignalHeight = _view.get_signalHeight();
 
-            _pixmap = QPixmap(size());
+            // Allocate the backing store in device pixels so waveforms stay
+            // sharp on HiDPI / fractional-scaling Wayland outputs. Reuse the
+            // existing pixmap when possible to avoid reallocating every frame.
+            const qreal dpr = devicePixelRatioF();
+            const QSize pix_size(qRound(width() * dpr), qRound(height() * dpr));
+            if (_pixmap.isNull() || _pixmap.size() != pix_size ||
+                    !qFuzzyCompare(_pixmap.devicePixelRatio(), dpr)) {
+                _pixmap = QPixmap(pix_size);
+                _pixmap.setDevicePixelRatio(dpr);
+            }
             _pixmap.fill(Qt::transparent);
 
             QPainter dbp(&_pixmap);
@@ -1343,6 +1357,15 @@ void Viewport::wheelEvent(QWheelEvent *event)
     int anglex = event->angleDelta().x();
     int angley = event->angleDelta().y();
 
+    // Some Wayland/touchpad devices only report pixelDelta.
+    if (anglex == 0 && angley == 0) {
+        anglex = event->pixelDelta().x();
+        angley = event->pixelDelta().y();
+    }
+
+    if (ABS_VAL(anglex) + ABS_VAL(angley) == 0)
+        return;
+
     if (anglex == 0 || ABS_VAL(angley) >= ABS_VAL(anglex)){
         delta = angley;
         isVertical = true;
@@ -1354,14 +1377,15 @@ void Viewport::wheelEvent(QWheelEvent *event)
 #else
     x = event->x();
     delta = event->delta();
+    if (delta == 0)
+        return;
     isVertical = event->orientation() == Qt::Vertical;
 #endif
 
-    double zoom_scale = delta / 80;
-
-    if (ABS_VAL(delta) <= 80){
-        zoom_scale = delta > 0 ? 1.5 : -1.5;
-    }
+    // One standard wheel notch is 120 angle units. Keep high-resolution
+    // wheel and touchpad events proportional instead of amplifying every
+    // small delta to a full zoom step.
+    double zoom_scale = delta / 120.0;
 
     if (_type == FFT_VIEW)
     {
@@ -1383,6 +1407,7 @@ void Viewport::wheelEvent(QWheelEvent *event)
             // Vertical scrolling is interpreted as zooming in/out
 #ifdef Q_OS_DARWIN
             static int64_t last_time;
+            const double last_time_step = delta > 0 ? 1 : (delta < 0 ? -1 : 0);
 
             if (event->source() == Qt::MouseEventSynthesizedBySystem)
             {
@@ -1394,18 +1419,50 @@ void Viewport::wheelEvent(QWheelEvent *event)
                 else{
                     int64_t cur_time = QDateTime::currentMSecsSinceEpoch();
                     if (cur_time - last_time > 50){
-                        double scale = delta > 1.5 ? 1 : (delta < -1.5 ? -1 : 0);
-                        _view.zoom(scale, x);
+                        _view.zoom(last_time_step, x);
                         last_time = QDateTime::currentMSecsSinceEpoch();
                     }                   
                 } 
             }
-            else
+            else if (_view.session().get_device()->get_work_mode() == DSO)
             {
-                _view.zoom(-zoom_scale, x);
+                if ((delta > 0 && _wheel_accum < 0) || (delta < 0 && _wheel_accum > 0))
+                    _wheel_accum = 0;
+                _wheel_accum += delta;
+                int notches = 0;
+                while (ABS_VAL(_wheel_accum) >= 120.0) {
+                    const int dir = _wheel_accum > 0 ? 1 : -1;
+                    _wheel_accum -= dir * 120.0;
+                    notches += dir;
+                }
+                for (int i = 0; i < ABS_VAL(notches); i++)
+                    _view.zoom(notches > 0 ? 1 : -1, x);
+            }
+            else if (!qFuzzyIsNull(zoom_scale))
+            {
+                _view.zoom(zoom_scale, x);
             }
 #else
-            _view.zoom(zoom_scale, x);
+            if (_view.session().get_device()->get_work_mode() == DSO)
+            {
+                // DSO timebase is discrete; accumulate high-resolution deltas
+                // so one standard notch changes exactly one timebase step.
+                if ((delta > 0 && _wheel_accum < 0) || (delta < 0 && _wheel_accum > 0))
+                    _wheel_accum = 0;
+                _wheel_accum += delta;
+                int notches = 0;
+                while (ABS_VAL(_wheel_accum) >= 120.0) {
+                    const int dir = _wheel_accum > 0 ? 1 : -1;
+                    _wheel_accum -= dir * 120.0;
+                    notches += dir;
+                }
+                for (int i = 0; i < ABS_VAL(notches); i++)
+                    _view.zoom(notches > 0 ? 1 : -1, x);
+            }
+            else if (!qFuzzyIsNull(zoom_scale))
+            {
+                _view.zoom(zoom_scale, x);
+            }
 #endif
         }
         else
@@ -1489,7 +1546,7 @@ void Viewport::leaveEvent(QEvent *)
 
 void Viewport::resizeEvent(QResizeEvent*)
 {
-
+    _need_update = true;
 }
 
 void Viewport::set_receive_len(quint64 length)

@@ -53,7 +53,10 @@ DSDialog::DSDialog(QWidget *parent, bool hasClose):
 
 DSDialog::DSDialog(QWidget *parent, bool hasClose, bool bBaseButton) :
 #ifdef Q_OS_LINUX
-    QDialog(NULL),  //enable the popup dialog draged.
+    // On X11 a parentless dialog can be dragged freely. Wayland forbids
+    // client-side window positioning and relies on the transient parent,
+    // so keep the real parent there.
+    QDialog(ui::is_wayland() ? parent : NULL),
 #else
     QDialog(parent),
 #endif

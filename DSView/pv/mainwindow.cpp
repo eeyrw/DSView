@@ -100,6 +100,7 @@
 #include <stdlib.h>
 #include "ZipMaker.h"
 #include "ui/langresource.h"
+#include "ui/fn.h"
 #include "mainframe.h"
 #include "dsvdef.h"
 #include <thread>
@@ -559,7 +560,11 @@ namespace pv
         QPixmap pixmap = QGuiApplication::screens().at(curMonitor)->grabWindow(winId(), x, y, w, h);
     #endif       
 #else       
-        QPixmap pixmap = QGuiApplication::primaryScreen()->grabWindow(winId());
+        // Wayland forbids QScreen::grabWindow() for client applications.
+        // QWidget::grab() renders the window directly and is also high-DPI aware.
+        QPixmap pixmap = ui::is_wayland()
+                ? parentWidget()->grab()
+                : QGuiApplication::primaryScreen()->grabWindow(winId());
 #endif
 
         QString format = "png";

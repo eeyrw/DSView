@@ -56,6 +56,7 @@
 #include "ui/msgbox.h"
 #include "appcontrol.h"
 #include "ui/langresource.h"
+#include "ui/fn.h"
 #include "log.h"
 #include "dialogs/dsdialog.h"
 #include "ui/popupdlglist.h"
@@ -66,6 +67,22 @@
 #endif
 
 namespace pv {
+
+static Qt::Edges border_to_edges(int border)
+{
+    switch (border)
+    {
+        case MainFrame::TopLeft:     return Qt::TopEdge | Qt::LeftEdge;
+        case MainFrame::Left:        return Qt::LeftEdge;
+        case MainFrame::BottomLeft:  return Qt::BottomEdge | Qt::LeftEdge;
+        case MainFrame::Bottom:      return Qt::BottomEdge;
+        case MainFrame::BottomRight: return Qt::BottomEdge | Qt::RightEdge;
+        case MainFrame::Right:       return Qt::RightEdge;
+        case MainFrame::TopRight:    return Qt::TopEdge | Qt::RightEdge;
+        case MainFrame::Top:         return Qt::TopEdge;
+        default:                     return Qt::Edges();
+    }
+}
 
 MainFrame::MainFrame()
 {
@@ -468,7 +485,11 @@ bool MainFrame::eventFilter(QObject *object, QEvent *event)
  
         QPoint pt;
         int k = 1;
-        pt = mouse_event->globalPos(); 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+        pt = mouse_event->globalPosition().toPoint();
+#else
+        pt = mouse_event->globalPos();
+#endif
 
         int datX = pt.x() - _clickPos.x();
         int datY = pt.y() - _clickPos.y();
@@ -567,13 +588,25 @@ bool MainFrame::eventFilter(QObject *object, QEvent *event)
         }
     }
     else if (type == QEvent::MouseButtonPress) {
-        if (mouse_event->button() == Qt::LeftButton) 
-        if (_hit_border != None)
-            _bDraging = true;
-        _timer.start(50); 
+        if (mouse_event->button() == Qt::LeftButton) {
+            if (_hit_border != None) {
+                // Let the Wayland compositor perform interactive resizing.
+                // Clients cannot position top-level windows on Wayland.
+                if (ui::is_wayland() &&
+                        ui::start_system_resize(this, border_to_edges(_hit_border))) {
+                    return true;
+                }
+                _bDraging = true;
+            }
+            _timer.start(50); 
 
-        _clickPos = mouse_event->globalPos();
-        _dragStartRegion = GetFormRegion();
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+            _clickPos = mouse_event->globalPosition().toPoint();
+#else
+            _clickPos = mouse_event->globalPos();
+#endif
+            _dragStartRegion = GetFormRegion();
+        }
     } 
     else if (type == QEvent::MouseButtonRelease) {
         if (mouse_event->button() == Qt::LeftButton) {         
@@ -630,7 +663,11 @@ void MainFrame::writeSettings()
 {  
     AppConfig &app = AppConfig::Instance();
     app.frameOptions.isMax = IsMaxsized();
-    app.frameOptions.displayName = windowHandle()->screen()->name();
+    QScreen *screen = windowHandle() != nullptr ? windowHandle()->screen() : nullptr;
+    if (screen == nullptr)
+        screen = QGuiApplication::primaryScreen();
+    if (screen != nullptr)
+        app.frameOptions.displayName = screen->name();
 
     if (IsNormalsized() && isVisible()){
         saveNormalRegion();

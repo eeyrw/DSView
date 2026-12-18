@@ -25,6 +25,8 @@
 #include "../config/appconfig.h"
 #include <QFile>
 #include <QByteArray>
+#include <QDir>
+#include <QCoreApplication>
 #include <QJsonParseError>
 #include <QJsonValue>
 #include <QJsonArray>
@@ -149,6 +151,17 @@ void LangResource::load_page(Lang_resource_page &p)
         
     for (int x=0; x<files.count(); x++){
         QString file = GetAppDataDir() + "/lang/" + QString(lan_name) + "/" + files[x].trimmed();
+
+        // Development build: language files live in <source>/lang.
+        if (!QFile::exists(file)){
+            QDir devDir(QCoreApplication::applicationDirPath());
+            if (devDir.cd("..") && devDir.cd("lang") && devDir.cd(lan_name)){
+                QString devFile = devDir.absoluteFilePath(files[x].trimmed());
+                if (QFile::exists(devFile))
+                    file = devFile;
+            }
+        }
+
         load_page(p, file);
     }
 }
