@@ -9,7 +9,7 @@ Unreleased
   * Improve HiDPI and fractional-scaling support
   * Optimize high-DPI DSO waveform rendering for realtime acquisition
   * Fix DSO measurement bar layout/overlap and layout overflow hiding channel controls
-  * Normalize and accumulate high-resolution wheel/touchpad events
+  * Normalize and accumulate high-resolution wheel/touchpad events for waveform zoom, left-panel channel dials and numeric inputs
   * Support running directly from the development build tree with source resources and decoders
 
 v1.3.2 (2024-04-27)

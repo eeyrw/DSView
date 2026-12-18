@@ -1240,7 +1240,7 @@ bool DsoSignal::mouse_press(int right, const QPoint pt)
     return false;
 }
 
-bool DsoSignal::mouse_wheel(int right, const QPoint pt, const int shift)
+bool DsoSignal::mouse_wheel(int right, const QPoint pt, const double shift)
 {
     int y = get_y();
     const QRectF vDial_rect = get_rect(DSO_VDIAL, y, right);

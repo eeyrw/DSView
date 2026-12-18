@@ -237,7 +237,7 @@ public:
 
     bool mouse_press(int right, const QPoint pt);
 
-    bool mouse_wheel(int right, const QPoint pt, const int shift);
+    bool mouse_wheel(int right, const QPoint pt, const double shift);
 
     inline void set_stop_scale(float v){
         _stop_scale = v;

@@ -97,6 +97,7 @@ private:
     bool _nameFlag;
 	QPoint _mouse_point;
 	QPoint _mouse_down_point;
+    double _wheel_accum;
     PopupLineEdit *nameEdit;
     std::list<std::pair<Trace*, int> > _drag_traces;
     Trace *_context_trace;

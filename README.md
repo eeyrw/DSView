@@ -45,8 +45,9 @@ This branch includes Linux desktop improvements for modern compositors:
   responsive.
 - Window screenshots fall back to widget rendering on Wayland, where
   `QScreen::grabWindow()` is restricted.
-- High-resolution wheel and touchpad events are normalized/accumulated so
-  zooming and numeric inputs are not overly sensitive.
+- High-resolution wheel and touchpad events are normalized and accumulated
+  so waveform zoom, left-panel channel dials and numeric inputs are not
+  overly sensitive or unresponsive.
 - Desktop integration sets `StartupWMClass` and the Wayland app ID to match
   the installed `dsview.desktop` entry.
 

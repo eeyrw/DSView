@@ -279,7 +279,7 @@ public:
 
     virtual bool mouse_press(int right, const QPoint pt);
 
-    virtual bool mouse_wheel(int right, const QPoint pt, const int shift);
+    virtual bool mouse_wheel(int right, const QPoint pt, const double shift);
 
     inline int signal_type(){
         return get_type();

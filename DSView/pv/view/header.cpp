@@ -61,6 +61,7 @@ Header::Header(View &parent) :
     _moveFlag = false;
     _colorFlag = false;
     _nameFlag = false;
+    _wheel_accum = 0.0;
     _context_trace = NULL;
     _mouse_is_down = false;
     
@@ -317,6 +318,14 @@ void Header::wheelEvent(QWheelEvent *event)
     int anglex = event->angleDelta().x();
     int angley = event->angleDelta().y();
 
+    if (anglex == 0 && angley == 0) {
+        anglex = event->pixelDelta().x();
+        angley = event->pixelDelta().y();
+    }
+
+    if (ABS_VAL(anglex) + ABS_VAL(angley) == 0)
+        return;
+
     pos.setX(x);
     pos.setY(y);
 
@@ -331,6 +340,8 @@ void Header::wheelEvent(QWheelEvent *event)
 #else
     x = event->x();
     delta = event->delta();
+    if (delta == 0)
+        return;
     isVertical = event->orientation() == Qt::Vertical;
     pos = event->pos(); 
 #endif
@@ -339,9 +350,21 @@ void Header::wheelEvent(QWheelEvent *event)
     {
         std::vector<Trace*> traces;
         _view.get_traces(ALL_VIEW, traces);
-        // Vertical scrolling
-        double shift = 0;
 
+        Trace *target = NULL;
+        for (auto t : traces)
+        {
+            // shift 0 checks whether the pointer is over the trace's dial.
+            if (t->mouse_wheel(width(), pos, 0.0)) {
+                target = t;
+                break;
+            }
+        }
+
+        if (target == NULL)
+            return;
+
+        double wheel_step = 0;
 #ifdef Q_OS_DARWIN
         static bool active = true;
         static int64_t last_time;
@@ -350,7 +373,7 @@ void Header::wheelEvent(QWheelEvent *event)
             if (active)
             {
                 last_time = QDateTime::currentMSecsSinceEpoch();
-                shift = delta > 1.5 ? -1 : delta < -1.5 ? 1 : 0;
+                wheel_step = delta > 1.5 ? -1 : delta < -1.5 ? 1 : 0;
             }
             int64_t cur_time = QDateTime::currentMSecsSinceEpoch();
             if (cur_time - last_time > 100)
@@ -358,21 +381,33 @@ void Header::wheelEvent(QWheelEvent *event)
             else
                 active = false;
         }
-        else
-        {
-            shift = -delta / 80.0;
-        }
-#else
-        shift = delta / 80.0;
 #endif
 
-        for (auto t : traces)
+        int notches = 0;
+#if defined(Q_OS_DARWIN)
+        if (event->source() == Qt::MouseEventSynthesizedBySystem) {
+            if (!qFuzzyIsNull(wheel_step))
+                notches = wheel_step > 0 ? 1 : -1;
+        }
+        else
+#endif
         {
-            if (t->mouse_wheel(width(), pos, shift))
-                break;
+            if ((delta > 0 && _wheel_accum < 0.0) || (delta < 0 && _wheel_accum > 0.0))
+                _wheel_accum = 0.0;
+            _wheel_accum += delta;
+
+            while (ABS_VAL(_wheel_accum) >= 120.0) {
+                const int dir = _wheel_accum > 0.0 ? 1 : -1;
+                _wheel_accum -= dir * 120.0;
+                notches += dir;
+            }
         }
 
-        update();
+        for (int i = 0; i < ABS_VAL(notches); i++)
+            target->mouse_wheel(width(), pos, notches > 0 ? 1.0 : -1.0);
+
+        if (notches != 0)
+            update();
     }
 }
 

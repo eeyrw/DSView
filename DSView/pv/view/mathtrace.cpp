@@ -375,7 +375,7 @@ void MathTrace::paint_type_options(QPainter &p, int right, const QPoint pt, QCol
     p.setRenderHint(QPainter::Antialiasing, false);
 }
 
-bool MathTrace::mouse_wheel(int right, const QPoint pt, const int shift)
+bool MathTrace::mouse_wheel(int right, const QPoint pt, const double shift)
 {
     int y = get_y();
     const QRectF vDial_rect = get_rect(DSO_VDIAL, y, right);

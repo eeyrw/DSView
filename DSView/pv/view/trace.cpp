@@ -304,7 +304,7 @@ bool Trace::mouse_press(int right, const QPoint pt)
     return false;
 }
 
-bool Trace::mouse_wheel(int right, const QPoint pt, const int shift)
+bool Trace::mouse_wheel(int right, const QPoint pt, const double shift)
 {
     (void)right;
     (void)pt;
